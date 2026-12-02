@@ -70,11 +70,11 @@ alter table portions enable row level security;
 
 -- ── עזר פנימי ──
 create or replace function _bkk_today() returns date
-language sql stable as $$ select (now() at time zone 'Asia/Bangkok')::date $$;
+language sql stable set search_path = public as $$ select (now() at time zone 'Asia/Bangkok')::date $$;
 
 -- סגירת הזמנות: יום לפני הטיול, בשעת הסגירה של הספק, שעון בנגקוק
 create or replace function _deadline(p_trip_date date, p_cutoff time) returns timestamptz
-language sql immutable as $$ select ((p_trip_date - 1) + p_cutoff) at time zone 'Asia/Bangkok' $$;
+language sql immutable set search_path = public as $$ select ((p_trip_date - 1) + p_cutoff) at time zone 'Asia/Bangkok' $$;
 
 create or replace function _acct(p_token text) returns accounts
 language plpgsql stable security definer set search_path = public, extensions as $$
