@@ -1,0 +1,396 @@
+// אוכל לטיולים — אפליקציה אחת לשלושה תפקידים:
+//   ?t=CODE  → לקוח (בלי כניסה)
+//   אחרת     → כניסה עם שם משתמש וסיסמה → מטבח (מנהל) או ספק
+(() => {
+'use strict';
+const CFG = window.TRIP_CONFIG || {};
+
+const P = [
+  { id: 'falafel', he: 'פיתה פלאפל', en: 'Falafel pita', price: 260 },
+  { id: 'sabich', he: 'פיתה סביח', en: 'Sabich pita', price: 260 },
+  { id: 'omelette', he: 'סנדוויץ׳ חביתה', en: 'Omelette sandwich', price: 260 },
+  { id: 'tuna', he: 'סנדוויץ׳ טונה', en: 'Tuna sandwich', price: 260 },
+  { id: 'schnitzel', he: 'פיתה שניצל', en: 'Schnitzel pita', price: 380 },
+];
+const ADD = [
+  { id: 'hot', he: 'חריף', en: 'Spicy' },
+  { id: 'noonion', he: 'בלי בצל', en: 'No onion' },
+  { id: 'notahini', he: 'בלי טחינה', en: 'No tahini' },
+  { id: 'noveg', he: 'בלי ירקות', en: 'No veggies' },
+];
+const T = {
+  he: { trip: 'טיול', closes: 'ההזמנות נסגרות', phone: 'טלפון', portion: 'מנה', name: 'שם על המנה', namePh: 'למשל: דני',
+    add: '+ עוד מנה', remove: 'הסרה', total: 'סה״כ', send: 'שליחת הזמנה', sending: 'שולח…',
+    closed: 'ההזמנות לטיול הזה נסגרו. לשינויים פנו לספק הטיול.', okT: 'ההזמנה התקבלה!',
+    okS: 'המנות יחכו לכם בנקודת היציאה של הטיול, עם השם שכתבתם על כל מנה.', again: 'הזמנה נוספת',
+    ePhone: 'הזינו מספר טלפון', eName: 'כל מנה צריכה שם', extras: 'תוספות', bad: 'הלינק לא תקין. בקשו מהספק לינק חדש.',
+    phoneHint: 'כדי שנוכל ליצור קשר אם צריך' },
+  en: { trip: 'Trip', closes: 'Orders close', phone: 'Phone', portion: 'Meal', name: 'Name on the meal', namePh: 'e.g. Dana',
+    add: '+ Add a meal', remove: 'Remove', total: 'Total', send: 'Send order', sending: 'Sending…',
+    closed: 'Orders for this trip are closed. Contact your tour operator for changes.', okT: 'Order received!',
+    okS: 'Your meals will be waiting at the trip departure point, labeled with the name on each meal.', again: 'New order',
+    ePhone: 'Enter a phone number', eName: 'Every meal needs a name', extras: 'Extras', bad: 'This link is not valid. Ask your tour operator for a new one.',
+    phoneHint: 'So we can reach you if needed' },
+};
+const ERR = {
+  bad_login: 'שם משתמש או סיסמה שגויים', locked: 'ההזמנות לטיול הזה נסגרו', closed: 'ההזמנות לטיול הזה נסגרו',
+  too_late: 'שעת הסגירה לתאריך הזה כבר עברה', bad_type: 'בחרו סוג טיול מהרשימה', bad_date: 'אפשר לפתוח טיול רק מתאריך מחר והלאה',
+  bad_trip_no: 'חסר מספר טיול', username_taken: 'שם המשתמש תפוס', bad_username: 'שם משתמש: 3–40 תווים, אותיות באנגלית קטנות, ספרות, נקודה או מקף',
+  short_password: 'סיסמה של לפחות 6 תווים', bad_password: 'הסיסמה הנוכחית שגויה', bad_phone: 'מספר טלפון לא תקין',
+  bad_items: 'צריך לפחות מנה אחת', forbidden: 'אין הרשאה', not_found: 'לא נמצא', network: 'אין חיבור. נסו שוב.',
+};
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n) => '฿' + Number(n).toLocaleString('en-US');
+const prod = (id) => P.find((p) => p.id === id) || { he: id, en: id, price: 0 };
+const BKK = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' });
+const today = () => BKK.format(new Date());
+const addDays = (d, n) => { const x = new Date(d + 'T12:00:00+07:00'); x.setUTCDate(x.getUTCDate() + n); return BKK.format(x); };
+const loc = (l) => (l === 'en' ? 'en-GB' : 'he-IL');
+const dayFmt = (d, l) => new Intl.DateTimeFormat(loc(l), { timeZone: 'Asia/Bangkok', weekday: 'short', day: 'numeric', month: 'numeric' }).format(new Date(d + 'T12:00:00+07:00'));
+const whenFmt = (iso, l) => new Intl.DateTimeFormat(loc(l), { timeZone: 'Asia/Bangkok', weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
+const errMsg = (e) => ERR[e && e.message] || ERR.network;
+const store = {
+  get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* פרטי */ } },
+};
+
+async function rpc(fn, args) {
+  let r;
+  try {
+    r = await fetch(CFG.SUPABASE_URL + '/rest/v1/rpc/' + fn, {
+      method: 'POST',
+      headers: { apikey: CFG.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + CFG.SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args || {}),
+    });
+  } catch (e) { throw new Error('network'); }
+  const txt = await r.text();
+  let data = null;
+  try { data = txt ? JSON.parse(txt) : null; } catch (e) { /* לא JSON */ }
+  if (!r.ok) {
+    const m = (data && data.message) || 'network';
+    if (m === 'unauthorized') { store.set('tf_token', null); S.me = null; render(); }
+    throw new Error(m);
+  }
+  return data;
+}
+
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2200); }
+async function copy(txt, okMsg) {
+  try { await navigator.clipboard.writeText(txt); }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) { /* */ } ta.remove();
+  }
+  toast(okMsg);
+}
+function counts(list) { const c = {}; list.forEach((p) => { c[p.product] = (c[p.product] || 0) + 1; }); return P.filter((p) => c[p.id]).map((p) => ({ p, n: c[p.id] })); }
+const sumHtml = (list) => { const c = counts(list); return c.length ? `<div class="sum">${c.map((x) => `<div><b>${x.n}</b><span>${x.p.he}</span></div>`).join('')}</div>` : ''; };
+const addsTxt = (a, l) => (a || []).map((id) => `<span class="tagx">${esc((ADD.find((x) => x.id === id) || {})[l || 'he'] || id)}</span>`).join('');
+const totalOf = (list) => list.reduce((s, p) => s + prod(p.product).price, 0);
+const allPortions = (t) => t.orders.flatMap((o) => o.portions);
+const linkFor = (code) => location.origin + location.pathname + '?t=' + code;
+
+// ── מצב ──
+const S = { me: null, token: store.get('tf_token'), trips: [], suppliers: [], tab: 'kitchen', day: null, newTrip: false, busy: false };
+const custCode = new URLSearchParams(location.search).get('t');
+const C = { trip: null, lang: (navigator.language || '').startsWith('he') ? 'he' : 'en', draft: null, done: null, sending: false };
+let SHEET = null; // מה פתוח בחלון התחתון
+
+// ── שלד ──
+function render() {
+  const app = $('#app');
+  if (custCode) { app.innerHTML = customerView(); return; }
+  if (!S.me) { app.innerHTML = loginView(); return; }
+  app.innerHTML = topbar() + `<main class="wrap">${S.me.role === 'admin' ? adminView() : supplierView()}</main>`;
+}
+function topbar() {
+  return `<header class="top"><b>${S.me.role === 'admin' ? 'אוכל לטיולים · מטבח' : esc(S.me.name)}</b>
+  <button class="ib" type="button" data-act="reload" aria-label="רענון">↻</button>
+  <button class="ib" type="button" data-act="settings">חשבון</button></header>`;
+}
+function loginView() {
+  return `<main class="wrap"><div class="login"><h1>אוכל לטיולים</h1><p class="sub">כניסה למטבח ולספקים</p>
+  <form class="card" id="loginForm"><label for="lu">שם משתמש</label><input id="lu" autocomplete="username" autocapitalize="none" dir="ltr">
+  <label for="lp">סיסמה</label><input id="lp" type="password" autocomplete="current-password" dir="ltr">
+  <div class="err" id="le" role="alert"></div><button class="btn wide" type="submit">כניסה</button></form></div></main>`;
+}
+
+// ── כרטיס טיול (מטבח וספק) ──
+function tripCard(t) {
+  const admin = S.me.role === 'admin', canEdit = admin || t.is_open, list = allPortions(t);
+  const ords = t.orders.map((o, i) => `<div class="ord"><div class="ord-h"><b>הזמנה ${i + 1}${o.source !== 'customer' ? ` <span class="mini">(${o.source === 'admin' ? 'מטבח' : 'ספק'})</span>` : ''}</b><span class="mini" dir="ltr">${esc(o.phone) || '—'}</span></div>
+    ${o.portions.map((p) => `<div class="por"><div><div class="nm">${esc(p.name)}</div><div class="pr">${prod(p.product).he}${addsTxt(p.addons)}</div></div>
+    ${canEdit ? `<div class="acts"><button class="ib" type="button" data-act="edit" data-trip="${t.id}" data-id="${p.id}">עריכה</button><button class="ib" type="button" data-act="del" data-id="${p.id}" aria-label="מחיקה">✕</button></div>` : ''}</div>`).join('')}</div>`).join('')
+    || '<div class="mini" style="padding:6px 0">אין הזמנות עדיין</div>';
+  return `<article class="card"><div class="trip-h"><div><h3>טיול ${esc(t.trip_no)} · ${esc(t.trip_type)}</h3>
+    <div class="meta">${admin ? esc(t.supplier_name) + ' · ' : ''}${dayFmt(t.trip_date)} · ${t.orders.length} הזמנות</div></div>
+    <span class="st ${t.is_open ? 'open' : 'closed'}">${t.is_open ? 'פתוח עד ' + whenFmt(t.deadline) : 'נסגר'}</span></div>
+    ${sumHtml(list)}${ords}
+    <div class="total"><span>${list.length} מנות</span><span>${fmt(totalOf(list))}</span></div>
+    <div class="row" style="margin-top:10px">
+      ${canEdit ? `<button class="btn" type="button" data-act="addp" data-trip="${t.id}">+ מנה</button>` : ''}
+      ${t.is_open ? `<button class="btn wa" type="button" data-act="share" data-trip="${t.id}">שליחה בוואטסאפ</button><button class="btn ghost" type="button" data-act="link" data-trip="${t.id}">העתקת לינק</button>` : ''}
+      ${admin ? `<button class="btn ghost" type="button" data-act="copysum" data-trip="${t.id}">העתקת סיכום</button>` : ''}
+      ${canEdit && (admin || !t.orders.length) ? `<button class="ib" type="button" data-act="deltrip" data-trip="${t.id}">מחיקת טיול</button>` : ''}
+    </div></article>`;
+}
+
+// ── מטבח (מנהל) ──
+function adminView() {
+  const tabs = `<div class="chips"><button class="chip ${S.tab === 'kitchen' ? 'on' : ''}" data-act="tab" data-tab="kitchen" type="button">מה מכינים</button>
+    <button class="chip ${S.tab === 'sup' ? 'on' : ''}" data-act="tab" data-tab="sup" type="button">ספקים</button></div>`;
+  if (S.tab === 'sup') {
+    return tabs + `<button class="btn wide" type="button" data-act="supEdit" style="margin-bottom:12px">+ ספק חדש</button>
+    ${S.suppliers.map((s) => `<div class="card"><div class="trip-h"><div><h3>${esc(s.name)}</h3>
+      <div class="meta">משתמש: <span dir="ltr">${esc(s.username)}</span> · סגירה יום לפני ב-${esc(s.cutoff)} · ${s.trip_count} טיולים</div></div>
+      ${s.active ? '' : '<span class="st closed">מושבת</span>'}</div>
+      <div class="vbar">${s.types.map((x) => `<span class="ttag">${esc(x)}</span>`).join('') || '<span class="mini" style="color:var(--no)">אין סוגי טיולים, הספק לא יוכל לפתוח טיול</span>'}</div>
+      <div class="row" style="margin-top:10px"><button class="btn ghost" type="button" data-act="supEdit" data-id="${s.id}">עריכה</button></div></div>`).join('') || '<div class="empty">עוד אין ספקים</div>'}`;
+  }
+  const days = [...new Set(S.trips.map((t) => t.trip_date))].sort();
+  if (!S.day || !days.includes(S.day)) S.day = days[0] || null;
+  const trips = S.trips.filter((t) => t.trip_date === S.day);
+  const all = trips.flatMap(allPortions);
+  return tabs + (S.day ? `<div class="chips">${days.map((d) => `<button class="chip ${d === S.day ? 'on' : ''}" type="button" data-act="day" data-d="${d}">${d === today() ? 'היום · ' : d === addDays(today(), 1) ? 'מחר · ' : ''}${dayFmt(d)}</button>`).join('')}</div>
+    <div class="card tint"><b>סה״כ ל${dayFmt(S.day)}</b> <span class="mini">· ${trips.length} טיולים · ${all.length} מנות · ${fmt(totalOf(all))}</span>${sumHtml(all) || '<div class="mini">אין מנות</div>'}</div>
+    ${trips.map(tripCard).join('')}` : '<div class="empty">אין טיולים קרובים</div>');
+}
+
+// ── ספק ──
+function supplierView() {
+  const types = S.me.types || [];
+  const form = S.newTrip ? `<form class="card" id="tripForm"><b style="font-size:18px">טיול חדש</b>
+    <div class="two"><div><label for="nt_d">תאריך</label><input id="nt_d" type="date" min="${addDays(today(), 1)}" value="${addDays(today(), 2)}"></div>
+    <div><label for="nt_n">מספר טיול</label><input id="nt_n" inputmode="numeric"></div></div>
+    <label for="nt_t">סוג טיול</label>${types.length ? `<select id="nt_t"><option value="">בחירת סוג טיול</option>${types.map((x) => `<option>${esc(x)}</option>`).join('')}</select>`
+      : '<div class="lock" style="font-size:14px">עוד לא הוגדרו לך סוגי טיולים. בקשו מהמטבח להוסיף.</div>'}
+    <div class="err" id="nt_e" role="alert"></div>
+    <div class="row"><button class="btn" type="submit" ${types.length ? '' : 'disabled'}>יצירת טיול</button><button class="btn ghost" type="button" data-act="cancelTrip">ביטול</button></div></form>`
+    : '<button class="btn wide" type="button" data-act="openTrip" style="margin-bottom:12px">+ טיול חדש</button>';
+  return `<p class="sub">ההזמנות נסגרות יום לפני כל טיול בשעה ${esc(S.me.cutoff)}. אחרי הסגירה שינויים רק דרך המטבח.</p>${form}
+    ${S.trips.map(tripCard).join('') || '<div class="empty">אין טיולים קרובים</div>'}`;
+}
+
+// ── לקוח ──
+function customerView() {
+  const L = T[C.lang], dir = C.lang === 'he' ? 'rtl' : 'ltr';
+  document.documentElement.lang = C.lang; document.documentElement.dir = dir;
+  const langs = `<div class="chips" style="margin:0 0 8px"><button class="chip ${C.lang === 'he' ? 'on' : ''}" type="button" data-act="lang" data-l="he">עברית</button><button class="chip ${C.lang === 'en' ? 'on' : ''}" type="button" data-act="lang" data-l="en">English</button></div>`;
+  const shell = (inner) => `<header class="top"><b>${C.lang === 'he' ? 'אוכל לטיולים' : 'Trip Food'}</b></header><main class="wrap">${langs}${inner}</main>`;
+  if (C.trip === null) return shell('<p class="empty">…</p>');
+  if (C.trip === false) return shell(`<div class="lock">${L.bad}</div>`);
+  const t = C.trip;
+  const head = `<h1>${L.trip} ${esc(t.trip_no)} · ${esc(t.trip_type)}</h1><p class="sub">${esc(t.supplier_name)} · ${dayFmt(t.trip_date, C.lang)} · ${L.closes}: ${whenFmt(t.deadline, C.lang)}</p>`;
+  if (C.done) {
+    return shell(head + `<div class="card done"><b>✓ ${L.okT}</b><p>${L.okS}</p>${C.done.map((p) => `<div>${esc(p.name)} — ${prod(p.product)[C.lang]}</div>`).join('')}
+      <p><b style="font-size:18px">${L.total}: ${fmt(totalOf(C.done))}</b></p><button class="btn" type="button" data-act="again">${L.again}</button></div>`);
+  }
+  if (!t.is_open) return shell(head + `<div class="lock">${L.closed}</div>`);
+  const D = C.draft || (C.draft = { phone: store.get('tf_phone') || '', items: [{ name: '', product: 'falafel', addons: [] }] });
+  return shell(head + `<div class="card"><label for="cp" style="margin-top:0">${L.phone}</label><input id="cp" type="tel" inputmode="tel" dir="ltr" autocomplete="tel" data-f="phone" value="${esc(D.phone)}"><div class="mini">${L.phoneHint}</div></div>
+    ${D.items.map((it, i) => `<div class="pcard"><div class="pcard-h"><span>${L.portion} ${i + 1}</span>${D.items.length > 1 ? `<button class="ib" type="button" data-act="rmItem" data-i="${i}">${L.remove}</button>` : ''}</div>
+      <label for="n${i}">${L.name}</label><input id="n${i}" data-f="name" data-i="${i}" value="${esc(it.name)}" placeholder="${L.namePh}" maxlength="60">
+      <div class="prods" style="margin-top:10px">${P.map((p) => `<button type="button" class="pb ${it.product === p.id ? 'on' : ''}" data-act="cprod" data-i="${i}" data-p="${p.id}">${p[C.lang]}<small>${fmt(p.price)}</small></button>`).join('')}</div>
+      <label>${L.extras}</label><div class="adds">${ADD.map((a) => `<button type="button" class="ad ${it.addons.includes(a.id) ? 'on' : ''}" data-act="cadd" data-i="${i}" data-a="${a.id}">${a[C.lang]}</button>`).join('')}</div></div>`).join('')}
+    <button class="btn ghost wide" type="button" data-act="addItem" style="margin-top:10px">${L.add}</button>
+    <div class="total"><span>${L.total} (${D.items.length})</span><span>${fmt(D.items.reduce((s, x) => s + prod(x.product).price, 0))}</span></div>
+    <div class="err" id="ce" role="alert"></div>
+    <button class="btn wide" type="button" data-act="csend" style="min-height:54px;font-size:17px" ${C.sending ? 'disabled' : ''}>${C.sending ? L.sending : L.send}</button>`);
+}
+
+// ── חלון תחתון: מנה / ספק / חשבון ──
+function openSheet(s) { SHEET = s; drawSheet(); $('#ov').classList.add('open'); setTimeout(() => { const f = $('#sheet input'); if (f) f.focus(); }, 60); }
+function closeSheet() { $('#ov').classList.remove('open'); SHEET = null; }
+function drawSheet() {
+  const s = SHEET, close = '<button class="ib" type="button" data-act="sclose" aria-label="סגירה">✕</button>';
+  let h = '';
+  if (s.kind === 'portion') {
+    h = `<div class="row" style="justify-content:space-between"><b style="font-size:20px">${s.id ? 'עריכת מנה' : 'מנה חדשה'}</b>${close}</div>
+    <label for="e_n">שם על המנה</label><input id="e_n" data-s="name" value="${esc(s.name)}" maxlength="60">
+    <label for="e_p">טלפון</label><input id="e_p" dir="ltr" type="tel" data-s="phone" value="${esc(s.phone)}">
+    <div class="prods" style="margin-top:12px">${P.map((p) => `<button type="button" class="pb ${s.product === p.id ? 'on' : ''}" data-act="sprod" data-p="${p.id}">${p.he}<small>${fmt(p.price)}</small></button>`).join('')}</div>
+    <label>תוספות</label><div class="adds">${ADD.map((a) => `<button type="button" class="ad ${s.addons.includes(a.id) ? 'on' : ''}" data-act="sadd" data-a="${a.id}">${a.he}</button>`).join('')}</div>
+    <div class="err" id="s_e" role="alert"></div><button class="btn wide" type="button" data-act="savePortion" style="margin-top:8px">שמירה</button>`;
+  } else if (s.kind === 'supplier') {
+    h = `<div class="row" style="justify-content:space-between"><b style="font-size:20px">${s.id ? 'עריכת ספק' : 'ספק חדש'}</b>${close}</div>
+    <label for="f_n">שם הספק</label><input id="f_n" data-s="name" value="${esc(s.name)}">
+    <div class="two"><div><label for="f_u">שם משתמש לכניסה</label><input id="f_u" data-s="username" dir="ltr" autocapitalize="none" value="${esc(s.username)}"></div>
+    <div><label for="f_p">${s.id ? 'סיסמה חדשה (ריק = בלי שינוי)' : 'סיסמה'}</label><input id="f_p" data-s="password" dir="ltr" value="${esc(s.password)}"></div></div>
+    <label for="f_c">סגירת הזמנות, יום לפני הטיול</label><input id="f_c" type="time" data-s="cutoff" value="${esc(s.cutoff)}">
+    <label>סוגי טיולים</label><div class="vbar" style="margin-top:0">${s.types.map((x, i) => `<span class="ttag">${esc(x)}<button class="x" type="button" data-act="rmType" data-i="${i}" aria-label="הסרה">✕</button></span>`).join('')}
+      <input id="f_t" placeholder="סוג טיול" aria-label="סוג טיול חדש"><button class="ib" type="button" data-act="addType">+ סוג</button></div>
+    ${s.id ? `<label class="switch"><input type="checkbox" data-s="active" ${s.active ? 'checked' : ''}> ספק פעיל</label>` : ''}
+    <div class="err" id="s_e" role="alert"></div><button class="btn wide" type="button" data-act="saveSupplier" style="margin-top:8px">שמירה</button>
+    ${s.id ? '' : '<p class="mini">אחרי השמירה שולחים לספק את כתובת האתר, שם המשתמש והסיסמה.</p>'}`;
+  } else if (s.kind === 'account') {
+    h = `<div class="row" style="justify-content:space-between"><b style="font-size:20px">חשבון · <span dir="ltr">${esc(S.me.username)}</span></b>${close}</div>
+    <label for="a_o">סיסמה נוכחית</label><input id="a_o" type="password" dir="ltr" autocomplete="current-password">
+    <label for="a_n">סיסמה חדשה</label><input id="a_n" type="password" dir="ltr" autocomplete="new-password">
+    <div class="err" id="s_e" role="alert"></div>
+    <div class="row"><button class="btn" type="button" data-act="changePass">החלפת סיסמה</button><button class="btn ghost" type="button" data-act="logout">יציאה</button></div>`;
+  }
+  $('#sheet').innerHTML = h;
+}
+
+// ── טעינה ──
+async function load() {
+  if (!S.token) return;
+  const [trips, sups] = await Promise.all([
+    rpc('get_trips', { p_token: S.token, p_from: null }),
+    S.me && S.me.role === 'admin' ? rpc('admin_suppliers', { p_token: S.token }) : Promise.resolve(S.suppliers),
+  ]);
+  S.trips = trips || []; S.suppliers = sups || [];
+}
+async function refresh(quiet) {
+  try { await load(); render(); if (!quiet) toast('עודכן'); } catch (e) { if (S.me) toast(errMsg(e)); }
+}
+async function boot() {
+  if (custCode) {
+    render();
+    try { C.trip = (await rpc('public_trip', { p_code: custCode })) || false; } catch (e) { C.trip = false; }
+    render(); return;
+  }
+  if (S.token) {
+    try { S.me = await rpc('me', { p_token: S.token }); await load(); } catch (e) { S.me = null; }
+  }
+  render();
+  setInterval(() => {
+    const typing = document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+    if (S.me && !SHEET && !S.newTrip && !typing && document.visibilityState === 'visible') refresh(true);
+  }, 60000);
+}
+
+// ── אירועים ──
+document.addEventListener('input', (e) => {
+  const d = e.target.dataset;
+  if (d.f && C.draft) { if (d.f === 'name') C.draft.items[+d.i].name = e.target.value; else C.draft[d.f] = e.target.value; }
+  if (d.s && SHEET) SHEET[d.s] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+});
+document.addEventListener('change', (e) => { const d = e.target.dataset; if (d.s && SHEET && e.target.type === 'checkbox') SHEET[d.s] = e.target.checked; });
+
+document.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (e.target.id === 'loginForm') {
+    const u = $('#lu').value.trim(), p = $('#lp').value;
+    if (!u || !p) { $('#le').textContent = 'הזינו שם משתמש וסיסמה'; return; }
+    try {
+      const r = await rpc('login', { p_username: u, p_password: p });
+      S.token = r.token; store.set('tf_token', r.token); delete r.token; S.me = r; S.tab = 'kitchen';
+      await load(); render();
+    } catch (err) { $('#le').textContent = errMsg(err); }
+  }
+  if (e.target.id === 'tripForm') {
+    const date = $('#nt_d').value, no = $('#nt_n').value.trim(), type = $('#nt_t') ? $('#nt_t').value : '';
+    if (!date || !no || !type) { $('#nt_e').textContent = 'צריך תאריך, מספר טיול וסוג טיול'; return; }
+    try {
+      const r = await rpc('create_trip', { p_token: S.token, p_date: date, p_no: no, p_type: type });
+      S.newTrip = false; await load(); render();
+      const t = S.trips.find((x) => x.id === r.id);
+      toast('הטיול נוצר. שלחו את הלינק ללקוחות');
+      if (t) setTimeout(() => { const b = document.querySelector(`[data-act=share][data-trip="${t.id}"]`); if (b) b.scrollIntoView({ block: 'center' }); }, 50);
+    } catch (err) { $('#nt_e').textContent = errMsg(err); }
+  }
+});
+
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act, d = b.dataset;
+  const trip = (id) => S.trips.find((x) => x.id === id);
+  try {
+    if (a === 'reload') await refresh(false);
+    else if (a === 'tab') { S.tab = d.tab; render(); }
+    else if (a === 'day') { S.day = d.d; render(); }
+    else if (a === 'settings') openSheet({ kind: 'account' });
+    else if (a === 'sclose') closeSheet();
+    else if (a === 'logout') { rpc('logout', { p_token: S.token }).catch(() => {}); store.set('tf_token', null); S.token = null; S.me = null; closeSheet(); render(); }
+    else if (a === 'changePass') {
+      await rpc('change_password', { p_token: S.token, p_old: $('#a_o').value, p_new: $('#a_n').value });
+      closeSheet(); toast('הסיסמה הוחלפה');
+    }
+    else if (a === 'openTrip') { S.newTrip = true; render(); const n = $('#nt_n'); if (n) n.focus(); }
+    else if (a === 'cancelTrip') { S.newTrip = false; render(); }
+    else if (a === 'deltrip') {
+      const t = trip(d.trip);
+      if (!confirm(`למחוק את טיול ${t.trip_no}${t.orders.length ? ` עם ${t.orders.length} הזמנות` : ''}?`)) return;
+      await rpc('delete_trip', { p_token: S.token, p_trip: t.id }); await refresh(true); toast('הטיול נמחק');
+    }
+    else if (a === 'link') { const t = trip(d.trip); copy(linkFor(t.code), 'הלינק הועתק'); }
+    else if (a === 'share') {
+      const t = trip(d.trip);
+      const msg = `🥙 הזמנת אוכל לטיול ${t.trip_no} (${t.trip_type}), ${dayFmt(t.trip_date)}\nMeal order for your trip on ${dayFmt(t.trip_date, 'en')}\n${linkFor(t.code)}\nההזמנות נסגרות / Orders close: ${whenFmt(t.deadline)}`;
+      window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+    }
+    else if (a === 'copysum') {
+      const t = trip(d.trip), l = allPortions(t);
+      const txt = [`טיול ${t.trip_no} · ${t.trip_type} · ${t.supplier_name} · ${dayFmt(t.trip_date)}`, ...counts(l).map((x) => `${x.n} × ${x.p.he}`),
+        ...t.orders.flatMap((o, i) => [`— הזמנה ${i + 1} · ${o.phone || ''} —`, ...o.portions.map((p) => `${p.name}: ${prod(p.product).he}${p.addons.length ? ' (' + p.addons.map((x) => (ADD.find((z) => z.id === x) || {}).he).join(', ') + ')' : ''}`)])].join('\n');
+      copy(txt, 'הסיכום הועתק');
+    }
+    else if (a === 'addp') openSheet({ kind: 'portion', trip: d.trip, id: null, name: '', phone: '', product: 'falafel', addons: [] });
+    else if (a === 'edit') {
+      const t = trip(d.trip), o = t.orders.find((x) => x.portions.some((p) => p.id === d.id)), p = o.portions.find((x) => x.id === d.id);
+      openSheet({ kind: 'portion', trip: t.id, id: p.id, name: p.name, phone: o.phone, product: p.product, addons: [...p.addons] });
+    }
+    else if (a === 'del') {
+      if (!confirm('למחוק את המנה?')) return;
+      await rpc('delete_portion', { p_token: S.token, p_id: d.id }); await refresh(true); toast('המנה נמחקה');
+    }
+    else if (a === 'sprod') { SHEET.product = d.p; drawSheet(); }
+    else if (a === 'sadd') { SHEET.addons = SHEET.addons.includes(d.a) ? SHEET.addons.filter((x) => x !== d.a) : [...SHEET.addons, d.a]; drawSheet(); }
+    else if (a === 'savePortion') {
+      const s = SHEET; if (!s.name.trim()) { $('#s_e').textContent = 'צריך שם על המנה'; return; }
+      await rpc('save_portion', { p_token: S.token, p_id: s.id, p_trip: s.trip, p_phone: s.phone, p_product: s.product, p_name: s.name, p_addons: s.addons });
+      closeSheet(); await refresh(true); toast('נשמר');
+    }
+    else if (a === 'supEdit') {
+      const s = S.suppliers.find((x) => x.id === d.id);
+      openSheet(s ? { kind: 'supplier', id: s.id, name: s.name, username: s.username || '', password: '', cutoff: s.cutoff, types: [...s.types], active: s.active }
+        : { kind: 'supplier', id: null, name: '', username: '', password: '', cutoff: '09:00', types: [], active: true });
+    }
+    else if (a === 'addType') { const v = $('#f_t').value.trim(); if (!v) { $('#f_t').focus(); return; } if (!SHEET.types.includes(v)) SHEET.types.push(v); drawSheet(); $('#f_t').focus(); }
+    else if (a === 'rmType') { SHEET.types.splice(+d.i, 1); drawSheet(); }
+    else if (a === 'saveSupplier') {
+      const s = SHEET, pending = $('#f_t').value.trim();
+      if (pending && !s.types.includes(pending)) s.types.push(pending);
+      if (!s.name.trim()) { $('#s_e').textContent = 'צריך שם ספק'; return; }
+      await rpc('admin_save_supplier', { p_token: S.token, p_id: s.id, p_name: s.name, p_cutoff: s.cutoff || '09:00', p_types: s.types,
+        p_username: s.username, p_password: s.password || null, p_active: s.active });
+      closeSheet(); await refresh(true); toast('הספק נשמר');
+    }
+    // לקוח
+    else if (a === 'lang') { C.lang = d.l; render(); }
+    else if (a === 'cprod') { C.draft.items[+d.i].product = d.p; render(); }
+    else if (a === 'cadd') { const it = C.draft.items[+d.i]; it.addons = it.addons.includes(d.a) ? it.addons.filter((x) => x !== d.a) : [...it.addons, d.a]; render(); }
+    else if (a === 'addItem') { C.draft.items.push({ name: '', product: 'falafel', addons: [] }); render(); const n = $('#n' + (C.draft.items.length - 1)); if (n) n.focus(); }
+    else if (a === 'rmItem') { C.draft.items.splice(+d.i, 1); render(); }
+    else if (a === 'again') { C.done = null; render(); }
+    else if (a === 'csend') {
+      const L = T[C.lang], D = C.draft;
+      const bad = D.phone.trim().length < 5 ? L.ePhone : D.items.some((x) => !x.name.trim()) ? L.eName : '';
+      if (bad) { $('#ce').textContent = bad; return; }
+      C.sending = true; render();
+      try {
+        await rpc('place_order', { p_code: custCode, p_phone: D.phone.trim(), p_items: D.items.map((x) => ({ product: x.product, name: x.name.trim(), addons: x.addons })) });
+        store.set('tf_phone', D.phone.trim());
+        C.done = D.items.map((x) => ({ ...x })); C.draft = null;
+      } catch (err) {
+        if (err.message === 'closed') C.trip.is_open = false;
+        C.sending = false; render(); const ce = $('#ce'); if (ce) ce.textContent = C.lang === 'he' ? errMsg(err) : 'Could not send. Please try again.'; return;
+      }
+      C.sending = false; render(); scrollTo(0, 0);
+    }
+  } catch (err) {
+    const el = $('#s_e') && SHEET ? $('#s_e') : null;
+    if (el) el.textContent = errMsg(err); else toast(errMsg(err));
+  }
+});
+$('#ov').addEventListener('click', (e) => { if (e.target.id === 'ov') closeSheet(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && SHEET) closeSheet();
+  if (e.key === 'Enter' && e.target.id === 'f_t') { e.preventDefault(); const b = document.querySelector('[data-act=addType]'); if (b) b.click(); }
+});
+
+boot();
+})();
