@@ -8,7 +8,7 @@ create extension if not exists pgcrypto with schema extensions;
 -- ── טבלאות ──
 create table if not exists accounts (
   id uuid primary key default gen_random_uuid(),
-  username text not null unique check (username ~ '^[a-z0-9._-]{3,40}$'),
+  username text not null unique check (char_length(username) between 2 and 40 and username = btrim(username)),
   pass_hash text not null,
   role text not null check (role in ('admin', 'supplier')),
   created_at timestamptz not null default now()
@@ -169,7 +169,7 @@ declare a accounts := _acct(p_token); sid uuid := p_id; aid uuid; uname text := 
 begin
   if a.role <> 'admin' then raise exception 'forbidden'; end if;
   select coalesce(array_agg(distinct trim(x)) filter (where trim(x) <> ''), '{}') into clean from unnest(coalesce(p_types, '{}')) x;
-  if uname !~ '^[a-z0-9._-]{3,40}$' then raise exception 'bad_username'; end if;
+  if char_length(uname) not between 2 and 40 then raise exception 'bad_username'; end if;
   if exists (select 1 from accounts where username = uname
              and id is distinct from (select account_id from suppliers where id = sid)) then
     raise exception 'username_taken';

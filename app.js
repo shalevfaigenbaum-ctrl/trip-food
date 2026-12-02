@@ -35,7 +35,7 @@ const T = {
 const ERR = {
   bad_login: 'שם משתמש או סיסמה שגויים', locked: 'ההזמנות לטיול הזה נסגרו', closed: 'ההזמנות לטיול הזה נסגרו',
   too_late: 'שעת הסגירה לתאריך הזה כבר עברה', bad_type: 'בחרו סוג טיול מהרשימה', bad_date: 'אפשר לפתוח טיול רק מתאריך מחר והלאה',
-  bad_trip_no: 'חסר מספר טיול', username_taken: 'שם המשתמש תפוס', bad_username: 'שם משתמש: 3–40 תווים, אותיות באנגלית קטנות, ספרות, נקודה או מקף',
+  bad_trip_no: 'חסר מספר טיול', username_taken: 'שם המשתמש תפוס', bad_username: 'שם משתמש: 2–40 תווים',
   short_password: 'סיסמה של לפחות 6 תווים', bad_password: 'הסיסמה הנוכחית שגויה', bad_phone: 'מספר טלפון לא תקין',
   bad_items: 'צריך לפחות מנה אחת', forbidden: 'אין הרשאה', not_found: 'לא נמצא', network: 'אין חיבור. נסו שוב.',
 };
@@ -112,7 +112,7 @@ function topbar() {
 }
 function loginView() {
   return `<main class="wrap"><div class="login"><h1>אוכל לטיולים</h1><p class="sub">כניסה למטבח ולספקים</p>
-  <form class="card" id="loginForm"><label for="lu">שם משתמש</label><input id="lu" autocomplete="username" autocapitalize="none" dir="ltr">
+  <form class="card" id="loginForm"><label for="lu">שם משתמש</label><input id="lu" autocomplete="username" autocapitalize="none" dir="auto">
   <label for="lp">סיסמה</label><input id="lp" type="password" autocomplete="current-password" dir="ltr">
   <div class="err" id="le" role="alert"></div><button class="btn wide" type="submit">כניסה</button></form></div></main>`;
 }
@@ -144,7 +144,7 @@ function adminView() {
   if (S.tab === 'sup') {
     return tabs + `<button class="btn wide" type="button" data-act="supEdit" style="margin-bottom:12px">+ ספק חדש</button>
     ${S.suppliers.map((s) => `<div class="card"><div class="trip-h"><div><h3>${esc(s.name)}</h3>
-      <div class="meta">משתמש: <span dir="ltr">${esc(s.username)}</span> · סגירה יום לפני ב-${esc(s.cutoff)} · ${s.trip_count} טיולים</div></div>
+      <div class="meta">משתמש: <bdi>${esc(s.username)}</bdi> · סגירה יום לפני ב-${esc(s.cutoff)} · ${s.trip_count} טיולים</div></div>
       ${s.active ? '' : '<span class="st closed">מושבת</span>'}</div>
       <div class="vbar">${s.types.map((x) => `<span class="ttag">${esc(x)}</span>`).join('') || '<span class="mini" style="color:var(--no)">אין סוגי טיולים, הספק לא יוכל לפתוח טיול</span>'}</div>
       <div class="row" style="margin-top:10px"><button class="btn ghost" type="button" data-act="supEdit" data-id="${s.id}">עריכה</button></div></div>`).join('') || '<div class="empty">עוד אין ספקים</div>'}`;
@@ -216,7 +216,7 @@ function drawSheet() {
   } else if (s.kind === 'supplier') {
     h = `<div class="row" style="justify-content:space-between"><b style="font-size:20px">${s.id ? 'עריכת ספק' : 'ספק חדש'}</b>${close}</div>
     <label for="f_n">שם הספק</label><input id="f_n" data-s="name" value="${esc(s.name)}">
-    <div class="two"><div><label for="f_u">שם משתמש לכניסה</label><input id="f_u" data-s="username" dir="ltr" autocapitalize="none" value="${esc(s.username)}"></div>
+    <div class="two"><div><label for="f_u">שם משתמש לכניסה</label><input id="f_u" data-s="username" dir="auto" autocapitalize="none" value="${esc(s.username)}"></div>
     <div><label for="f_p">${s.id ? 'סיסמה חדשה (ריק = בלי שינוי)' : 'סיסמה'}</label><input id="f_p" data-s="password" dir="ltr" value="${esc(s.password)}"></div></div>
     <label for="f_c">סגירת הזמנות, יום לפני הטיול</label><input id="f_c" type="time" data-s="cutoff" value="${esc(s.cutoff)}">
     <label>סוגי טיולים</label><div class="vbar" style="margin-top:0">${s.types.map((x, i) => `<span class="ttag">${esc(x)}<button class="x" type="button" data-act="rmType" data-i="${i}" aria-label="הסרה">✕</button></span>`).join('')}
@@ -225,7 +225,7 @@ function drawSheet() {
     <div class="err" id="s_e" role="alert"></div><button class="btn wide" type="button" data-act="saveSupplier" style="margin-top:8px">שמירה</button>
     ${s.id ? '' : '<p class="mini">אחרי השמירה שולחים לספק את כתובת האתר, שם המשתמש והסיסמה.</p>'}`;
   } else if (s.kind === 'account') {
-    h = `<div class="row" style="justify-content:space-between"><b style="font-size:20px">חשבון · <span dir="ltr">${esc(S.me.username)}</span></b>${close}</div>
+    h = `<div class="row" style="justify-content:space-between"><b style="font-size:20px">חשבון · <bdi>${esc(S.me.username)}</bdi></b>${close}</div>
     <label for="a_o">סיסמה נוכחית</label><input id="a_o" type="password" dir="ltr" autocomplete="current-password">
     <label for="a_n">סיסמה חדשה</label><input id="a_n" type="password" dir="ltr" autocomplete="new-password">
     <div class="err" id="s_e" role="alert"></div>
