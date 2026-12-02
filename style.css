@@ -48,8 +48,10 @@ h2{font-size:20px;margin:18px 0 8px;font-weight:800}
 label{display:block;font-weight:700;font-size:14px;margin:10px 0 4px}
 input,select{width:100%;font-size:16px;border:1px solid var(--line);border-radius:10px;min-height:46px;padding:0 12px;background:var(--bg)}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.prods{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
+.prods{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:6px}
 .pb{min-height:56px;border:1px solid var(--line);background:var(--bg);border-radius:12px;cursor:pointer;font-weight:700;padding:4px 8px;line-height:1.25}
+.pb svg{display:block;width:64px;height:64px;margin:4px auto 2px;pointer-events:none}
+.pb.on svg{background:rgba(255,255,255,.35);border-radius:50%}
 .pb small{display:block;color:var(--mut);font-weight:600}
 .pb.on{background:var(--c);border-color:var(--c);color:var(--on)}.pb.on small{color:var(--on)}
 .adds{display:flex;gap:6px;flex-wrap:wrap}

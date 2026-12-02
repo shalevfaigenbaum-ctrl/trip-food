@@ -12,6 +12,15 @@ const P = [
   { id: 'tuna', he: 'סנדוויץ׳ טונה', en: 'Tuna sandwich', price: 260 },
   { id: 'schnitzel', he: 'פיתה שניצל', en: 'Schnitzel pita', price: 380 },
 ];
+// איורי המנות (SVG) — מוצגים על כפתורי הבחירה
+const ART={
+falafel:`<svg viewBox="0 0 104 104"><ellipse cx="52" cy="92" rx="40" ry="6" fill="#000" opacity=".12"/><path d="M14 60 Q52 -6 90 60 Q94 86 52 88 Q10 86 14 60Z" fill="#e9b872"/><path d="M18 58 Q52 6 86 58" fill="#f6d9a6"/><path d="M22 52 Q52 18 82 52" stroke="#5aa84a" stroke-width="8" fill="none" stroke-linecap="round"/><circle cx="38" cy="44" r="10" fill="#8a5a2b"/><circle cx="56" cy="36" r="10" fill="#9a6631"/><circle cx="70" cy="48" r="9" fill="#8a5a2b"/><circle cx="35" cy="41" r="3" fill="#b98447"/><circle cx="53" cy="33" r="3" fill="#c08d4f"/><path d="M26 60 Q52 70 78 60" stroke="#d24a3a" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M30 66 Q52 74 74 66" stroke="#fff3d6" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`,
+sabich:`<svg viewBox="0 0 104 104"><ellipse cx="52" cy="92" rx="40" ry="6" fill="#000" opacity=".12"/><path d="M14 60 Q52 -6 90 60 Q94 86 52 88 Q10 86 14 60Z" fill="#e9b872"/><path d="M18 58 Q52 6 86 58" fill="#f6d9a6"/><ellipse cx="40" cy="44" rx="14" ry="8" fill="#4a2a4f" transform="rotate(-20 40 44)"/><ellipse cx="40" cy="44" rx="9" ry="4" fill="#c9a26b" transform="rotate(-20 40 44)"/><circle cx="62" cy="42" r="11" fill="#fff"/><circle cx="62" cy="42" r="5" fill="#f5b72e"/><path d="M24 56 Q52 64 80 56" stroke="#5aa84a" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M28 62 Q52 70 76 62" stroke="#e8d9b8" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M48 30 l4 6 M70 54 l4 3" stroke="#e0a400" stroke-width="3" stroke-linecap="round"/></svg>`,
+omelette:`<svg viewBox="0 0 104 104"><ellipse cx="52" cy="90" rx="44" ry="6" fill="#000" opacity=".12"/><rect x="8" y="56" width="88" height="24" rx="12" fill="#d79a52"/><path d="M12 54 Q52 42 92 54 L92 62 Q52 70 12 62Z" fill="#ffd552"/><path d="M14 52 Q52 46 90 52" stroke="#5aa84a" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="30" cy="50" r="5" fill="#d24a3a"/><circle cx="72" cy="50" r="5" fill="#d24a3a"/><path d="M8 50 Q52 20 96 50 Q96 42 52 34 Q8 42 8 50Z" fill="#e9a95e"/><path d="M28 38 l6 -3 M48 33 l6 -2 M68 36 l6 -1" stroke="#f6d9a6" stroke-width="3" stroke-linecap="round"/></svg>`,
+tuna:`<svg viewBox="0 0 104 104"><ellipse cx="52" cy="90" rx="44" ry="6" fill="#000" opacity=".12"/><rect x="8" y="58" width="88" height="22" rx="11" fill="#d79a52"/><path d="M12 56 Q52 44 92 56 L92 62 Q52 70 12 62Z" fill="#e8d8c0"/><circle cx="28" cy="56" r="3" fill="#cdb79a"/><circle cx="50" cy="54" r="3" fill="#cdb79a"/><circle cx="74" cy="56" r="3" fill="#cdb79a"/><path d="M14 52 Q52 44 90 52" stroke="#5aa84a" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="38" cy="50" rx="7" ry="4" fill="#3e5b2a"/><ellipse cx="64" cy="50" rx="7" ry="4" fill="#3e5b2a"/><path d="M8 50 Q52 20 96 50 Q96 42 52 34 Q8 42 8 50Z" fill="#e9a95e"/><path d="M28 38 l6 -3 M48 33 l6 -2 M68 36 l6 -1" stroke="#f6d9a6" stroke-width="3" stroke-linecap="round"/></svg>`,
+schnitzel:`<svg viewBox="0 0 104 104"><ellipse cx="52" cy="92" rx="40" ry="6" fill="#000" opacity=".12"/><path d="M14 60 Q52 -6 90 60 Q94 86 52 88 Q10 86 14 60Z" fill="#e9b872"/><path d="M18 58 Q52 6 86 58" fill="#f6d9a6"/><path d="M24 50 Q30 26 54 26 Q80 28 80 50 Q66 58 52 54 Q36 58 24 50Z" fill="#c98a3c"/><circle cx="40" cy="38" r="2" fill="#a86b28"/><circle cx="58" cy="34" r="2" fill="#a86b28"/><circle cx="66" cy="44" r="2" fill="#a86b28"/><circle cx="48" cy="46" r="2" fill="#a86b28"/><path d="M24 58 Q52 66 80 58" stroke="#5aa84a" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M30 64 Q52 72 74 64" stroke="#d24a3a" stroke-width="5" fill="none" stroke-linecap="round"/></svg>`
+};
+
 const ADD = [
   { id: 'hot', he: 'חריף', en: 'Spicy' },
   { id: 'noonion', he: 'בלי בצל', en: 'No onion' },
@@ -35,7 +44,7 @@ const T = {
 const ERR = {
   bad_login: 'שם משתמש או סיסמה שגויים', locked: 'ההזמנות לטיול הזה נסגרו', closed: 'ההזמנות לטיול הזה נסגרו',
   too_late: 'שעת הסגירה לתאריך הזה כבר עברה', bad_type: 'בחרו סוג טיול מהרשימה', bad_date: 'אפשר לפתוח טיול רק מתאריך מחר והלאה',
-  bad_trip_no: 'חסר מספר טיול', username_taken: 'שם המשתמש תפוס', bad_username: 'שם משתמש: 2–40 תווים',
+  bad_trip_no: 'חסר מספר טיול', duplicate_trip: 'כבר יש טיול עם אותו מספר, סוג ותאריך. שנו את מספר הטיול', username_taken: 'שם המשתמש תפוס', bad_username: 'שם משתמש: 2–40 תווים',
   short_password: 'סיסמה של לפחות 6 תווים', bad_password: 'הסיסמה הנוכחית שגויה', bad_phone: 'מספר טלפון לא תקין',
   bad_items: 'צריך לפחות מנה אחת', forbidden: 'אין הרשאה', not_found: 'לא נמצא', network: 'אין חיבור. נסו שוב.',
 };
@@ -163,7 +172,7 @@ function supplierView() {
   const types = S.me.types || [];
   const form = S.newTrip ? `<form class="card" id="tripForm"><b style="font-size:18px">טיול חדש</b>
     <div class="two"><div><label for="nt_d">תאריך</label><input id="nt_d" type="date" min="${addDays(today(), 1)}" value="${addDays(today(), 2)}"></div>
-    <div><label for="nt_n">מספר טיול</label><input id="nt_n" inputmode="numeric"></div></div>
+    <div><label for="nt_n">מספר טיול <span class="mini">(אם יוצא יותר מאחד מאותו סוג ביום)</span></label><input id="nt_n" inputmode="numeric" value="1"></div></div>
     <label for="nt_t">סוג טיול</label>${types.length ? `<select id="nt_t"><option value="">בחירת סוג טיול</option>${types.map((x) => `<option>${esc(x)}</option>`).join('')}</select>`
       : '<div class="lock" style="font-size:14px">עוד לא הוגדרו לך סוגי טיולים. בקשו מהמטבח להוסיף.</div>'}
     <div class="err" id="nt_e" role="alert"></div>
@@ -171,6 +180,12 @@ function supplierView() {
     : '<button class="btn wide" type="button" data-act="openTrip" style="margin-bottom:12px">+ טיול חדש</button>';
   return `<p class="sub">ההזמנות נסגרות יום לפני כל טיול בשעה ${esc(S.me.cutoff)}. אחרי הסגירה שינויים רק דרך המטבח.</p>${form}
     ${S.trips.map(tripCard).join('') || '<div class="empty">אין טיולים קרובים</div>'}`;
+}
+
+// מספר הטיול הבא לאותו יום ואותו סוג: 1 אם אין, אחרת הגבוה הקיים + 1
+function nextTripNo(date, type) {
+  const nums = S.trips.filter((t) => t.trip_date === date && t.trip_type === type).map((t) => parseInt(t.trip_no, 10)).filter((n) => n > 0);
+  return String(nums.length ? Math.max(...nums) + 1 : 1);
 }
 
 // ── לקוח ──
@@ -192,7 +207,7 @@ function customerView() {
   return shell(head + `<div class="card"><label for="cp" style="margin-top:0">${L.phone}</label><input id="cp" type="tel" inputmode="tel" dir="ltr" autocomplete="tel" data-f="phone" value="${esc(D.phone)}"><div class="mini">${L.phoneHint}</div></div>
     ${D.items.map((it, i) => `<div class="pcard"><div class="pcard-h"><span>${L.portion} ${i + 1}</span>${D.items.length > 1 ? `<button class="ib" type="button" data-act="rmItem" data-i="${i}">${L.remove}</button>` : ''}</div>
       <label for="n${i}">${L.name}</label><input id="n${i}" data-f="name" data-i="${i}" value="${esc(it.name)}" placeholder="${L.namePh}" maxlength="60">
-      <div class="prods" style="margin-top:10px">${P.map((p) => `<button type="button" class="pb ${it.product === p.id ? 'on' : ''}" data-act="cprod" data-i="${i}" data-p="${p.id}">${p[C.lang]}<small>${fmt(p.price)}</small></button>`).join('')}</div>
+      <div class="prods" style="margin-top:10px">${P.map((p) => `<button type="button" class="pb ${it.product === p.id ? 'on' : ''}" data-act="cprod" data-i="${i}" data-p="${p.id}">${ART[p.id] || ''}${p[C.lang]}<small>${fmt(p.price)}</small></button>`).join('')}</div>
       <label>${L.extras}</label><div class="adds">${ADD.map((a) => `<button type="button" class="ad ${it.addons.includes(a.id) ? 'on' : ''}" data-act="cadd" data-i="${i}" data-a="${a.id}">${a[C.lang]}</button>`).join('')}</div></div>`).join('')}
     <button class="btn ghost wide" type="button" data-act="addItem" style="margin-top:10px">${L.add}</button>
     <div class="total"><span>${L.total} (${D.items.length})</span><span>${fmt(D.items.reduce((s, x) => s + prod(x.product).price, 0))}</span></div>
@@ -210,7 +225,7 @@ function drawSheet() {
     h = `<div class="row" style="justify-content:space-between"><b style="font-size:20px">${s.id ? 'עריכת מנה' : 'מנה חדשה'}</b>${close}</div>
     <label for="e_n">שם על המנה</label><input id="e_n" data-s="name" value="${esc(s.name)}" maxlength="60">
     <label for="e_p">טלפון</label><input id="e_p" dir="ltr" type="tel" data-s="phone" value="${esc(s.phone)}">
-    <div class="prods" style="margin-top:12px">${P.map((p) => `<button type="button" class="pb ${s.product === p.id ? 'on' : ''}" data-act="sprod" data-p="${p.id}">${p.he}<small>${fmt(p.price)}</small></button>`).join('')}</div>
+    <div class="prods" style="margin-top:12px">${P.map((p) => `<button type="button" class="pb ${s.product === p.id ? 'on' : ''}" data-act="sprod" data-p="${p.id}">${ART[p.id] || ''}${p.he}<small>${fmt(p.price)}</small></button>`).join('')}</div>
     <label>תוספות</label><div class="adds">${ADD.map((a) => `<button type="button" class="ad ${s.addons.includes(a.id) ? 'on' : ''}" data-act="sadd" data-a="${a.id}">${a.he}</button>`).join('')}</div>
     <div class="err" id="s_e" role="alert"></div><button class="btn wide" type="button" data-act="savePortion" style="margin-top:8px">שמירה</button>`;
   } else if (s.kind === 'supplier') {
@@ -268,7 +283,14 @@ document.addEventListener('input', (e) => {
   if (d.f && C.draft) { if (d.f === 'name') C.draft.items[+d.i].name = e.target.value; else C.draft[d.f] = e.target.value; }
   if (d.s && SHEET) SHEET[d.s] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
 });
-document.addEventListener('change', (e) => { const d = e.target.dataset; if (d.s && SHEET && e.target.type === 'checkbox') SHEET[d.s] = e.target.checked; });
+document.addEventListener('change', (e) => {
+  const d = e.target.dataset; if (d.s && SHEET && e.target.type === 'checkbox') SHEET[d.s] = e.target.checked;
+  // טיול חדש: מספר הטיול מתעדכן לבד לפי היום והסוג, עד שהספק משנה אותו ידנית
+  if ((e.target.id === 'nt_d' || e.target.id === 'nt_t') && $('#nt_n') && !$('#nt_n').dataset.touched) {
+    $('#nt_n').value = nextTripNo($('#nt_d').value, $('#nt_t') ? $('#nt_t').value : '');
+  }
+});
+document.addEventListener('input', (e) => { if (e.target.id === 'nt_n') e.target.dataset.touched = '1'; });
 
 document.addEventListener('submit', async (e) => {
   e.preventDefault();

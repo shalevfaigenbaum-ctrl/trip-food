@@ -40,6 +40,7 @@ create table if not exists trips (
   created_at timestamptz not null default now()
 );
 create index if not exists trips_date_idx on trips (trip_date);
+create unique index if not exists trips_unique_no on trips (supplier_id, trip_date, trip_type, trip_no);
 
 create table if not exists orders (
   id uuid primary key default gen_random_uuid(),
@@ -227,6 +228,9 @@ begin
   if now() >= _deadline(p_date, s.cutoff) then raise exception 'too_late'; end if;
   if coalesce(trim(p_no), '') = '' then raise exception 'bad_trip_no'; end if;
   if not (trim(p_type) = any (s.types)) then raise exception 'bad_type'; end if;
+  if exists (select 1 from trips where supplier_id = s.id and trip_date = p_date and trip_type = trim(p_type) and trip_no = trim(p_no)) then
+    raise exception 'duplicate_trip';
+  end if;
   insert into trips (supplier_id, trip_date, trip_no, trip_type) values (s.id, p_date, trim(p_no), trim(p_type)) returning * into t;
   return jsonb_build_object('id', t.id, 'code', t.code);
 end $$;
