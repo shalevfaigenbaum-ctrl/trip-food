@@ -33,19 +33,19 @@ const T = {
     closed: 'ההזמנות לטיול הזה נסגרו. לשינויים פנו לספק הטיול.', okT: 'ההזמנה התקבלה!',
     okS: 'המנות יחכו לכם בנקודת היציאה של הטיול, עם השם שכתבתם על כל מנה.', again: 'הזמנה נוספת',
     ePhone: 'הזינו מספר טלפון', eName: 'כל מנה צריכה שם', extras: 'תוספות', bad: 'הלינק לא תקין. בקשו מהספק לינק חדש.',
-    phoneHint: 'כדי שנוכל ליצור קשר אם צריך', hotel: 'מלון', hotelPh: 'שם המלון', pickup: 'שעת איסוף מהמלון', pickupHint: 'אם ידוע', eHotel: 'הזינו את שם המלון' },
+    phoneHint: 'כדי שנוכל ליצור קשר אם צריך' },
   en: { trip: 'Trip', closes: 'Orders close', phone: 'Phone', portion: 'Meal', name: 'Name on the meal', namePh: 'e.g. Dana',
     add: '+ Add a meal', remove: 'Remove', total: 'Total', send: 'Send order', sending: 'Sending…',
     closed: 'Orders for this trip are closed. Contact your tour operator for changes.', okT: 'Order received!',
     okS: 'Your meals will be waiting at the trip departure point, labeled with the name on each meal.', again: 'New order',
     ePhone: 'Enter a phone number', eName: 'Every meal needs a name', extras: 'Extras', bad: 'This link is not valid. Ask your tour operator for a new one.',
-    phoneHint: 'So we can reach you if needed', hotel: 'Hotel', hotelPh: 'Hotel name', pickup: 'Hotel pickup time', pickupHint: 'If known', eHotel: 'Enter your hotel name' },
+    phoneHint: 'So we can reach you if needed' },
 };
 const ERR = {
   bad_login: 'שם משתמש או סיסמה שגויים', locked: 'ההזמנות לטיול הזה נסגרו', closed: 'ההזמנות לטיול הזה נסגרו',
   too_late: 'שעת הסגירה לתאריך הזה כבר עברה', bad_type: 'בחרו סוג טיול מהרשימה', bad_date: 'אפשר לפתוח טיול רק מתאריך מחר והלאה',
   bad_trip_no: 'חסר מספר טיול', duplicate_trip: 'כבר יש טיול עם אותו מספר, סוג ותאריך. שנו את מספר הטיול', username_taken: 'שם המשתמש תפוס', bad_username: 'שם משתמש: 2–40 תווים',
-  short_password: 'סיסמה של לפחות 6 תווים', bad_password: 'הסיסמה הנוכחית שגויה', bad_phone: 'מספר טלפון לא תקין', bad_hotel: 'חסר שם מלון',
+  short_password: 'סיסמה של לפחות 6 תווים', bad_password: 'הסיסמה הנוכחית שגויה', bad_phone: 'מספר טלפון לא תקין',
   bad_items: 'צריך לפחות מנה אחת', forbidden: 'אין הרשאה', not_found: 'לא נמצא', network: 'אין חיבור. נסו שוב.',
 };
 
@@ -130,7 +130,6 @@ function loginView() {
 function tripCard(t) {
   const admin = S.me.role === 'admin', canEdit = admin || t.is_open, list = allPortions(t);
   const ords = t.orders.map((o, i) => `<div class="ord"><div class="ord-h"><b>הזמנה ${i + 1}${o.source !== 'customer' ? ` <span class="mini">(${o.source === 'admin' ? 'מטבח' : 'ספק'})</span>` : ''}</b><span class="mini" dir="ltr">${esc(o.phone) || '—'}</span></div>
-    ${o.hotel || o.pickup_time ? `<div class="mini" style="color:var(--ink)">🏨 ${esc(o.hotel) || '—'}${o.pickup_time ? ` · איסוף ${esc(o.pickup_time)}` : ''}</div>` : ''}
     ${o.portions.map((p) => `<div class="por"><div><div class="nm">${esc(p.name)}</div><div class="pr">${prod(p.product).he}${addsTxt(p.addons)}</div></div>
     ${canEdit ? `<div class="acts"><button class="ib" type="button" data-act="edit" data-trip="${t.id}" data-id="${p.id}">עריכה</button><button class="ib" type="button" data-act="del" data-id="${p.id}" aria-label="מחיקה">✕</button></div>` : ''}</div>`).join('')}</div>`).join('')
     || '<div class="mini" style="padding:6px 0">אין הזמנות עדיין</div>';
@@ -201,13 +200,11 @@ function customerView() {
   const head = `<h1>${L.trip} ${esc(t.trip_no)} · ${esc(t.trip_type)}</h1><p class="sub">${esc(t.supplier_name)} · ${dayFmt(t.trip_date, C.lang)} · ${L.closes}: ${whenFmt(t.deadline, C.lang)}</p>`;
   if (C.done) {
     return shell(head + `<div class="card done"><b>✓ ${L.okT}</b><p>${L.okS}</p>${C.done.map((p) => `<div>${esc(p.name)} — ${prod(p.product)[C.lang]}</div>`).join('')}
-      <p class="mini">${esc(C.doneInfo || '')}</p><p><b style="font-size:18px">${L.total}: ${fmt(totalOf(C.done))}</b></p><button class="btn" type="button" data-act="again">${L.again}</button></div>`);
+      <p><b style="font-size:18px">${L.total}: ${fmt(totalOf(C.done))}</b></p><button class="btn" type="button" data-act="again">${L.again}</button></div>`);
   }
   if (!t.is_open) return shell(head + `<div class="lock">${L.closed}</div>`);
-  const D = C.draft || (C.draft = { phone: store.get('tf_phone') || '', hotel: store.get('tf_hotel') || '', pickup: '', items: [{ name: '', product: 'falafel', addons: [] }] });
-  return shell(head + `<div class="card"><label for="cp" style="margin-top:0">${L.phone}</label><input id="cp" type="tel" inputmode="tel" dir="ltr" autocomplete="tel" data-f="phone" value="${esc(D.phone)}"><div class="mini">${L.phoneHint}</div>
-    <div class="two"><div><label for="ch">${L.hotel}</label><input id="ch" data-f="hotel" value="${esc(D.hotel)}" placeholder="${L.hotelPh}" maxlength="80" autocomplete="off"></div>
-    <div><label for="ct">${L.pickup} <span class="mini">(${L.pickupHint})</span></label><input id="ct" type="time" data-f="pickup" value="${esc(D.pickup)}"></div></div></div>
+  const D = C.draft || (C.draft = { phone: store.get('tf_phone') || '', items: [{ name: '', product: 'falafel', addons: [] }] });
+  return shell(head + `<div class="card"><label for="cp" style="margin-top:0">${L.phone}</label><input id="cp" type="tel" inputmode="tel" dir="ltr" autocomplete="tel" data-f="phone" value="${esc(D.phone)}"><div class="mini">${L.phoneHint}</div></div>
     ${D.items.map((it, i) => `<div class="pcard"><div class="pcard-h"><span>${L.portion} ${i + 1}</span>${D.items.length > 1 ? `<button class="ib" type="button" data-act="rmItem" data-i="${i}">${L.remove}</button>` : ''}</div>
       <label for="n${i}">${L.name}</label><input id="n${i}" data-f="name" data-i="${i}" value="${esc(it.name)}" placeholder="${L.namePh}" maxlength="60">
       <div class="prods" style="margin-top:10px">${P.map((p) => `<button type="button" class="pb ${it.product === p.id ? 'on' : ''}" data-act="cprod" data-i="${i}" data-p="${p.id}">${ART[p.id] || ''}${p[C.lang]}<small>${fmt(p.price)}</small></button>`).join('')}</div>
@@ -228,8 +225,6 @@ function drawSheet() {
     h = `<div class="row" style="justify-content:space-between"><b style="font-size:20px">${s.id ? 'עריכת מנה' : 'מנה חדשה'}</b>${close}</div>
     <label for="e_n">שם על המנה</label><input id="e_n" data-s="name" value="${esc(s.name)}" maxlength="60">
     <label for="e_p">טלפון</label><input id="e_p" dir="ltr" type="tel" data-s="phone" value="${esc(s.phone)}">
-    <div class="two"><div><label for="e_h">מלון</label><input id="e_h" data-s="hotel" value="${esc(s.hotel)}" maxlength="80"></div>
-    <div><label for="e_t">שעת איסוף</label><input id="e_t" type="time" data-s="pickup" value="${esc(s.pickup)}"></div></div>
     <div class="prods" style="margin-top:12px">${P.map((p) => `<button type="button" class="pb ${s.product === p.id ? 'on' : ''}" data-act="sprod" data-p="${p.id}">${ART[p.id] || ''}${p.he}<small>${fmt(p.price)}</small></button>`).join('')}</div>
     <label>תוספות</label><div class="adds">${ADD.map((a) => `<button type="button" class="ad ${s.addons.includes(a.id) ? 'on' : ''}" data-act="sadd" data-a="${a.id}">${a.he}</button>`).join('')}</div>
     <div class="err" id="s_e" role="alert"></div><button class="btn wide" type="button" data-act="savePortion" style="margin-top:8px">שמירה</button>`;
@@ -352,13 +347,13 @@ document.addEventListener('click', async (e) => {
     else if (a === 'copysum') {
       const t = trip(d.trip), l = allPortions(t);
       const txt = [`טיול ${t.trip_no} · ${t.trip_type} · ${t.supplier_name} · ${dayFmt(t.trip_date)}`, ...counts(l).map((x) => `${x.n} × ${x.p.he}`),
-        ...t.orders.flatMap((o, i) => [`— הזמנה ${i + 1} · ${o.phone || ''}${o.hotel ? ' · ' + o.hotel : ''}${o.pickup_time ? ' · איסוף ' + o.pickup_time : ''} —`, ...o.portions.map((p) => `${p.name}: ${prod(p.product).he}${p.addons.length ? ' (' + p.addons.map((x) => (ADD.find((z) => z.id === x) || {}).he).join(', ') + ')' : ''}`)])].join('\n');
+        ...t.orders.flatMap((o, i) => [`— הזמנה ${i + 1} · ${o.phone || ''} —`, ...o.portions.map((p) => `${p.name}: ${prod(p.product).he}${p.addons.length ? ' (' + p.addons.map((x) => (ADD.find((z) => z.id === x) || {}).he).join(', ') + ')' : ''}`)])].join('\n');
       copy(txt, 'הסיכום הועתק');
     }
-    else if (a === 'addp') openSheet({ kind: 'portion', trip: d.trip, id: null, name: '', phone: '', hotel: '', pickup: '', product: 'falafel', addons: [] });
+    else if (a === 'addp') openSheet({ kind: 'portion', trip: d.trip, id: null, name: '', phone: '', product: 'falafel', addons: [] });
     else if (a === 'edit') {
       const t = trip(d.trip), o = t.orders.find((x) => x.portions.some((p) => p.id === d.id)), p = o.portions.find((x) => x.id === d.id);
-      openSheet({ kind: 'portion', trip: t.id, id: p.id, name: p.name, phone: o.phone, hotel: o.hotel || '', pickup: o.pickup_time || '', product: p.product, addons: [...p.addons] });
+      openSheet({ kind: 'portion', trip: t.id, id: p.id, name: p.name, phone: o.phone, product: p.product, addons: [...p.addons] });
     }
     else if (a === 'del') {
       if (!confirm('למחוק את המנה?')) return;
@@ -368,7 +363,7 @@ document.addEventListener('click', async (e) => {
     else if (a === 'sadd') { SHEET.addons = SHEET.addons.includes(d.a) ? SHEET.addons.filter((x) => x !== d.a) : [...SHEET.addons, d.a]; drawSheet(); }
     else if (a === 'savePortion') {
       const s = SHEET; if (!s.name.trim()) { $('#s_e').textContent = 'צריך שם על המנה'; return; }
-      await rpc('save_portion', { p_token: S.token, p_id: s.id, p_trip: s.trip, p_phone: s.phone, p_product: s.product, p_name: s.name, p_addons: s.addons, p_hotel: s.hotel, p_pickup: s.pickup || null });
+      await rpc('save_portion', { p_token: S.token, p_id: s.id, p_trip: s.trip, p_phone: s.phone, p_product: s.product, p_name: s.name, p_addons: s.addons });
       closeSheet(); await refresh(true); toast('נשמר');
     }
     else if (a === 'supEdit') {
@@ -395,13 +390,13 @@ document.addEventListener('click', async (e) => {
     else if (a === 'again') { C.done = null; render(); }
     else if (a === 'csend') {
       const L = T[C.lang], D = C.draft;
-      const bad = D.phone.trim().length < 5 ? L.ePhone : D.hotel.trim().length < 2 ? L.eHotel : D.items.some((x) => !x.name.trim()) ? L.eName : '';
+      const bad = D.phone.trim().length < 5 ? L.ePhone : D.items.some((x) => !x.name.trim()) ? L.eName : '';
       if (bad) { $('#ce').textContent = bad; return; }
       C.sending = true; render();
       try {
-        await rpc('place_order', { p_code: custCode, p_phone: D.phone.trim(), p_hotel: D.hotel.trim(), p_pickup: D.pickup || null, p_items: D.items.map((x) => ({ product: x.product, name: x.name.trim(), addons: x.addons })) });
-        store.set('tf_phone', D.phone.trim()); store.set('tf_hotel', D.hotel.trim());
-        C.done = D.items.map((x) => ({ ...x })); C.doneInfo = `🏨 ${D.hotel.trim()}${D.pickup ? ' · ' + D.pickup : ''}`; C.draft = null;
+        await rpc('place_order', { p_code: custCode, p_phone: D.phone.trim(), p_items: D.items.map((x) => ({ product: x.product, name: x.name.trim(), addons: x.addons })) });
+        store.set('tf_phone', D.phone.trim());
+        C.done = D.items.map((x) => ({ ...x })); C.draft = null;
       } catch (err) {
         if (err.message === 'closed') C.trip.is_open = false;
         C.sending = false; render(); const ce = $('#ce'); if (ce) ce.textContent = C.lang === 'he' ? errMsg(err) : 'Could not send. Please try again.'; return;

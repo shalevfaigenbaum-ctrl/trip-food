@@ -47,8 +47,6 @@ create table if not exists orders (
   trip_id uuid not null references trips(id) on delete cascade,
   phone text not null default '',
   source text not null default 'customer' check (source in ('customer', 'supplier', 'admin')),
-  hotel text not null default '',
-  pickup_time time,
   created_at timestamptz not null default now()
 );
 create index if not exists orders_trip_idx on orders (trip_id);
@@ -209,10 +207,10 @@ begin
       'deadline', _deadline(t.trip_date, s.cutoff),
       'is_open', now() < _deadline(t.trip_date, s.cutoff),
       'orders', coalesce((select jsonb_agg(jsonb_build_object(
-          'id', o.id, 'phone', o.phone, 'hotel', o.hotel, 'pickup_time', to_char(o.pickup_time, 'HH24:MI'), 'source', o.source, 'created_at', o.created_at,
+          'id', o.id, 'phone', o.phone, 'source', o.source, 'created_at', o.created_at,
           'portions', coalesce((select jsonb_agg(jsonb_build_object(
               'id', p.id, 'product', p.product, 'name', p.name, 'addons', to_jsonb(p.addons)) order by p.created_at)
-            from portions p where p.order_id = o.id), '[]'::jsonb)) order by o.pickup_time nulls last, o.created_at)
+            from portions p where p.order_id = o.id), '[]'::jsonb)) order by o.created_at)
         from orders o where o.trip_id = t.id), '[]'::jsonb)
     ) order by t.trip_date, s.name, t.trip_no)
     from trips t join suppliers s on s.id = t.supplier_id
@@ -248,8 +246,7 @@ end $$;
 -- ── מנות (ספק לפני הסגירה, מנהל תמיד) ──
 -- p_id ריק = מנה חדשה בהזמנה חדשה
 create or replace function save_portion(
-  p_token text, p_id uuid, p_trip uuid, p_phone text, p_product text, p_name text, p_addons text[],
-  p_hotel text default null, p_pickup time default null
+  p_token text, p_id uuid, p_trip uuid, p_phone text, p_product text, p_name text, p_addons text[]
 ) returns uuid
 language plpgsql volatile security definer set search_path = public, extensions as $$
 declare a accounts := _acct(p_token); oid uuid; tid uuid; pid uuid := p_id;
@@ -262,12 +259,11 @@ begin
   end if;
   if not _can_edit(a, tid) then raise exception 'locked'; end if;
   if pid is null then
-    insert into orders (trip_id, phone, hotel, pickup_time, source)
-      values (tid, trim(coalesce(p_phone, '')), left(trim(coalesce(p_hotel, '')), 80), p_pickup, a.role) returning id into oid;
+    insert into orders (trip_id, phone, source) values (tid, trim(coalesce(p_phone, '')), a.role) returning id into oid;
     insert into portions (order_id, product, name, addons) values (oid, p_product, trim(p_name), coalesce(p_addons, '{}')) returning id into pid;
   else
     update portions set product = p_product, name = trim(p_name), addons = coalesce(p_addons, '{}') where id = pid;
-    update orders set phone = trim(coalesce(p_phone, '')), hotel = left(trim(coalesce(p_hotel, '')), 80), pickup_time = p_pickup where id = oid;
+    update orders set phone = trim(coalesce(p_phone, '')) where id = oid;
   end if;
   return pid;
 end $$;
@@ -293,7 +289,7 @@ language sql stable security definer set search_path = public, extensions as $$
   where t.code = upper(trim(p_code))
 $$;
 
-create or replace function place_order(p_code text, p_phone text, p_items jsonb, p_hotel text default '', p_pickup time default null) returns jsonb
+create or replace function place_order(p_code text, p_phone text, p_items jsonb) returns jsonb
 language plpgsql volatile security definer set search_path = public, extensions as $$
 declare t trips; s suppliers; oid uuid; it jsonb; n int := 0;
 begin
@@ -302,10 +298,8 @@ begin
   select * into s from suppliers where id = t.supplier_id;
   if not s.active or now() >= _deadline(t.trip_date, s.cutoff) then raise exception 'closed'; end if;
   if length(trim(coalesce(p_phone, ''))) < 5 then raise exception 'bad_phone'; end if;
-  if length(trim(coalesce(p_hotel, ''))) < 2 then raise exception 'bad_hotel'; end if;
   if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) not between 1 and 30 then raise exception 'bad_items'; end if;
-  insert into orders (trip_id, phone, hotel, pickup_time, source)
-    values (t.id, left(trim(p_phone), 40), left(trim(p_hotel), 80), p_pickup, 'customer') returning id into oid;
+  insert into orders (trip_id, phone, source) values (t.id, left(trim(p_phone), 40), 'customer') returning id into oid;
   for it in select * from jsonb_array_elements(p_items) loop
     insert into portions (order_id, product, name, addons)
     values (oid, it->>'product', left(trim(it->>'name'), 60),
@@ -322,6 +316,6 @@ grant execute on function
   login(text, text), logout(text), me(text), change_password(text, text, text),
   admin_suppliers(text), admin_save_supplier(text, uuid, text, time, text[], text, text, boolean),
   get_trips(text, date), create_trip(text, date, text, text), delete_trip(text, uuid),
-  save_portion(text, uuid, uuid, text, text, text, text[], text, time), delete_portion(text, uuid),
-  public_trip(text), place_order(text, text, jsonb, text, time)
+  save_portion(text, uuid, uuid, text, text, text, text[]), delete_portion(text, uuid),
+  public_trip(text), place_order(text, text, jsonb)
 to anon, authenticated;
