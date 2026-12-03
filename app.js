@@ -51,7 +51,7 @@ const T = {
     phoneHint: 'So we can reach you if needed', hotel: 'Hotel', hotelPh: 'Hotel name', pickup: 'Hotel pickup time', pickupHint: 'If known', eHotel: 'Enter your hotel name' },
 };
 const ERR = {
-  bad_login: 'שם משתמש או סיסמה שגויים', locked: 'ההזמנות לטיול הזה נסגרו', closed: 'ההזמנות לטיול הזה נסגרו',
+  bad_login: 'שם משתמש או סיסמה שגויים', inactive: 'הספק הזה מושבת. אפשר להפעיל אותו מחדש במטבח, בטאב ספקים', locked: 'ההזמנות לטיול הזה נסגרו', closed: 'ההזמנות לטיול הזה נסגרו',
   too_late: 'שעת הסגירה לתאריך הזה כבר עברה', bad_type: 'בחרו סוג טיול מהרשימה', bad_date: 'אפשר לפתוח טיול רק מתאריך מחר והלאה',
   bad_trip_no: 'חסר מספר טיול', duplicate_trip: 'כבר יש טיול עם אותו מספר, סוג ותאריך. שנו את מספר הטיול', username_taken: 'שם המשתמש תפוס', bad_username: 'שם משתמש: 2–40 תווים',
   short_password: 'סיסמה של לפחות 6 תווים', bad_password: 'הסיסמה הנוכחית שגויה', bad_phone: 'מספר טלפון לא תקין', bad_hotel: 'חסר שם מלון',
@@ -164,7 +164,7 @@ function adminView() {
     return tabs + `<button class="btn wide" type="button" data-act="supEdit" style="margin-bottom:12px">+ ספק חדש</button>
     ${S.suppliers.map((s) => `<div class="card"><div class="trip-h"><div><h3>${esc(s.name)}</h3>
       <div class="meta">משתמש: <bdi>${esc(s.username)}</bdi> · סגירה יום לפני ב-${esc(s.cutoff)} · ${s.trip_count} טיולים</div></div>
-      ${s.active ? '' : '<span class="st closed">מושבת</span>'}</div>
+      ${s.active ? '' : '<span class="st closed">מושבת, לא יכול להיכנס</span>'}</div>
       <div class="vbar">${s.types.map((x) => `<span class="ttag">${esc(x)}</span>`).join('') || '<span class="mini" style="color:var(--no)">אין סוגי טיולים, הספק לא יוכל לפתוח טיול</span>'}</div>
       <div class="row" style="margin-top:10px"><button class="btn ghost" type="button" data-act="supEdit" data-id="${s.id}">עריכה</button></div></div>`).join('') || '<div class="empty">עוד אין ספקים</div>'}`;
   }
@@ -245,12 +245,12 @@ function drawSheet() {
   } else if (s.kind === 'supplier') {
     h = `<div class="row" style="justify-content:space-between"><b style="font-size:20px">${s.id ? 'עריכת ספק' : 'ספק חדש'}</b>${close}</div>
     <label for="f_n">שם הספק</label><input id="f_n" data-s="name" value="${esc(s.name)}">
-    <div class="two"><div><label for="f_u">שם משתמש לכניסה</label><input id="f_u" data-s="username" dir="auto" autocapitalize="none" value="${esc(s.username)}"></div>
-    <div><label for="f_p">${s.id ? 'סיסמה חדשה (ריק = בלי שינוי)' : 'סיסמה'}</label><input id="f_p" data-s="password" dir="ltr" value="${esc(s.password)}"></div></div>
+    <div class="two"><div><label for="f_u">שם משתמש לכניסה</label><input id="f_u" data-s="username" dir="auto" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc(s.username)}"></div>
+    <div><label for="f_p">${s.id ? 'סיסמה חדשה (ריק = בלי שינוי)' : 'סיסמה'}</label><input id="f_p" data-s="password" dir="ltr" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="new-password" value="${esc(s.password)}"></div></div>
     <label for="f_c">סגירת הזמנות, יום לפני הטיול</label><input id="f_c" type="time" data-s="cutoff" value="${esc(s.cutoff)}">
     <label>סוגי טיולים</label><div class="vbar" style="margin-top:0">${s.types.map((x, i) => `<span class="ttag">${esc(x)}<button class="x" type="button" data-act="rmType" data-i="${i}" aria-label="הסרה">✕</button></span>`).join('')}
       <input id="f_t" placeholder="סוג טיול" aria-label="סוג טיול חדש"><button class="ib" type="button" data-act="addType">+ סוג</button></div>
-    ${s.id ? `<label class="switch"><input type="checkbox" data-s="active" ${s.active ? 'checked' : ''}> ספק פעיל</label>` : ''}
+    ${s.id ? `<label class="switch"><input type="checkbox" data-s="active" ${s.active ? 'checked' : ''}> ספק פעיל <span class="mini">(ספק מושבת לא יכול להיכנס)</span></label>` : ''}
     <div class="err" id="s_e" role="alert"></div><button class="btn wide" type="button" data-act="saveSupplier" style="margin-top:8px">שמירה</button>
     ${s.id ? '' : '<p class="mini">אחרי השמירה שולחים לספק את כתובת האתר, שם המשתמש והסיסמה.</p>'}`;
   } else if (s.kind === 'account') {

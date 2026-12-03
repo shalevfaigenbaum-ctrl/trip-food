@@ -121,7 +121,7 @@ begin
     raise exception 'bad_login';
   end if;
   if a.role = 'supplier' and not exists (select 1 from suppliers where account_id = a.id and active) then
-    raise exception 'bad_login';
+    raise exception 'inactive';
   end if;
   delete from sessions where expires_at < now();
   t := encode(gen_random_bytes(32), 'hex');
