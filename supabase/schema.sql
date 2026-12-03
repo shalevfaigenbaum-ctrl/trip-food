@@ -56,7 +56,7 @@ create index if not exists orders_trip_idx on orders (trip_id);
 create table if not exists portions (
   id uuid primary key default gen_random_uuid(),
   order_id uuid not null references orders(id) on delete cascade,
-  product text not null check (product in ('falafel', 'sabich', 'omelette', 'tuna', 'schnitzel')),
+  product text not null check (product in ('falafel', 'sabich', 'omelette', 'tuna', 'schnitzel', 'shakshuka', 'arabsalad', 'tunasalad', 'malabi')),
   name text not null check (length(trim(name)) between 1 and 60),
   addons text[] not null default '{}' check (addons <@ array['hot', 'noonion', 'notahini', 'noveg']),
   created_at timestamptz not null default now()
