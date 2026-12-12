@@ -222,7 +222,7 @@ function customerView() {
       <p class="mini">${esc(C.doneInfo || '')}</p><p><b style="font-size:18px">${L.total}: ${fmt(totalOf(C.done))}</b></p><button class="btn" type="button" data-act="again">${L.again}</button></div>`);
   }
   if (!t.is_open) return shell(head + `<div class="lock">${L.closed}</div>`);
-  const D = C.draft || (C.draft = { phone: store.get('tf_phone') || '', hotel: store.get('tf_hotel') || '', pickup: '', items: [{ name: '', product: 'falafel', addons: [] }] });
+  const D = C.draft || (C.draft = { phone: '', hotel: '', pickup: '', items: [{ name: '', product: 'falafel', addons: [] }] });
   return shell(head + `<div class="card"><label for="cp" style="margin-top:0">${L.phone}</label><input id="cp" type="tel" inputmode="tel" dir="ltr" autocomplete="tel" data-f="phone" value="${esc(D.phone)}"><div class="mini">${L.phoneHint}</div>
     <div class="two"><div><label for="ch">${L.hotel}</label><input id="ch" data-f="hotel" value="${esc(D.hotel)}" placeholder="${L.hotelPh}" maxlength="80" autocomplete="off"></div>
     <div><label for="ct">${L.pickup} <span class="mini">(${L.pickupHint})</span></label><input id="ct" type="time" data-f="pickup" value="${esc(D.pickup)}"></div></div></div>
@@ -294,6 +294,7 @@ async function loadPubSups() {
 }
 async function boot() {
   if (custCode) {
+    store.set('tf_phone', null); store.set('tf_hotel', null); // ניקוי מילוי ישן מגרסה קודמת
     render();
     try { C.trip = (await rpc('public_trip', { p_code: custCode })) || false; } catch (e) { C.trip = false; }
     render(); return;
@@ -431,7 +432,7 @@ document.addEventListener('click', async (e) => {
       C.sending = true; render();
       try {
         await rpc('place_order', { p_code: custCode, p_phone: D.phone.trim(), p_hotel: D.hotel.trim(), p_pickup: D.pickup || null, p_items: D.items.map((x) => ({ product: x.product, name: x.name.trim(), addons: x.addons })) });
-        store.set('tf_phone', D.phone.trim()); store.set('tf_hotel', D.hotel.trim());
+        
         C.done = D.items.map((x) => ({ ...x })); C.doneInfo = `🏨 ${D.hotel.trim()}${D.pickup ? ' · ' + D.pickup : ''}`; C.draft = null;
       } catch (err) {
         if (err.message === 'closed') C.trip.is_open = false;
