@@ -88,7 +88,7 @@ async function rpc(fn, args) {
   try { data = txt ? JSON.parse(txt) : null; } catch (e) { /* לא JSON */ }
   if (!r.ok) {
     const m = (data && data.message) || 'network';
-    if (m === 'unauthorized') { store.set('tf_token', null); S.me = null; render(); }
+    if (m === 'unauthorized') { store.set('tf_token', null); S.me = null; render(); loadPubSups(); }
     throw new Error(m);
   }
   return data;
@@ -111,7 +111,7 @@ const allPortions = (t) => t.orders.flatMap((o) => o.portions);
 const linkFor = (code) => location.origin + location.pathname + '?t=' + code;
 
 // ── מצב ──
-const S = { me: null, token: store.get('tf_token'), trips: [], suppliers: [], tab: 'kitchen', day: null, newTrip: false, busy: false };
+const S = { pubSups: null, me: null, token: store.get('tf_token'), trips: [], suppliers: [], tab: 'kitchen', day: null, newTrip: false, busy: false };
 const custCode = new URLSearchParams(location.search).get('t');
 const C = { trip: null, lang: (navigator.language || '').startsWith('he') ? 'he' : 'en', draft: null, done: null, sending: false };
 let SHEET = null; // מה פתוח בחלון התחתון
@@ -129,6 +129,15 @@ function topbar() {
   <button class="ib" type="button" data-act="settings">חשבון</button></header>`;
 }
 function loginView() {
+  if (CFG.QUICK_LOGIN) {
+    const sups = S.pubSups;
+    return `<main class="wrap"><div class="login"><h1>אוכל לטיולים</h1><p class="sub">בחרו איך להיכנס</p>
+    <button class="btn wide" type="button" data-act="qlogin" data-sup="" style="min-height:56px;font-size:18px">כניסה למטבח</button>
+    <h2>ספקים</h2>${sups === null ? '<p class="empty">טוען…</p>' : sups.length
+      ? sups.map((x) => `<button class="btn ghost wide" type="button" data-act="qlogin" data-sup="${x.id}" style="margin-bottom:8px;min-height:52px">${esc(x.name)}</button>`).join('')
+      : '<p class="empty">עוד אין ספקים. מוסיפים אותם במטבח, בטאב ספקים.</p>'}
+    <div class="err" id="le" role="alert"></div></div></main>`;
+  }
   return `<main class="wrap"><div class="login"><h1>אוכל לטיולים</h1><p class="sub">כניסה למטבח ולספקים</p>
   <form class="card" id="loginForm"><label for="lu">שם משתמש</label><input id="lu" autocomplete="username" autocapitalize="none" dir="auto">
   <label for="lp">סיסמה</label><input id="lp" type="password" autocomplete="current-password" dir="ltr">
@@ -163,7 +172,7 @@ function adminView() {
   if (S.tab === 'sup') {
     return tabs + `<button class="btn wide" type="button" data-act="supEdit" style="margin-bottom:12px">+ ספק חדש</button>
     ${S.suppliers.map((s) => `<div class="card"><div class="trip-h"><div><h3>${esc(s.name)}</h3>
-      <div class="meta">משתמש: <bdi>${esc(s.username)}</bdi> · סגירה יום לפני ב-${esc(s.cutoff)} · ${s.trip_count} טיולים</div></div>
+      <div class="meta">${CFG.QUICK_LOGIN ? '' : `משתמש: <bdi>${esc(s.username)}</bdi> · `}סגירה יום לפני ב-${esc(s.cutoff)} · ${s.trip_count} טיולים</div></div>
       ${s.active ? '' : '<span class="st closed">מושבת, לא יכול להיכנס</span>'}</div>
       <div class="vbar">${s.types.map((x) => `<span class="ttag">${esc(x)}</span>`).join('') || '<span class="mini" style="color:var(--no)">אין סוגי טיולים, הספק לא יוכל לפתוח טיול</span>'}</div>
       <div class="row" style="margin-top:10px"><button class="btn ghost" type="button" data-act="supEdit" data-id="${s.id}">עריכה</button></div></div>`).join('') || '<div class="empty">עוד אין ספקים</div>'}`;
@@ -245,14 +254,17 @@ function drawSheet() {
   } else if (s.kind === 'supplier') {
     h = `<div class="row" style="justify-content:space-between"><b style="font-size:20px">${s.id ? 'עריכת ספק' : 'ספק חדש'}</b>${close}</div>
     <label for="f_n">שם הספק</label><input id="f_n" data-s="name" value="${esc(s.name)}">
-    <div class="two"><div><label for="f_u">שם משתמש לכניסה</label><input id="f_u" data-s="username" dir="auto" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc(s.username)}"></div>
-    <div><label for="f_p">${s.id ? 'סיסמה חדשה (ריק = בלי שינוי)' : 'סיסמה'}</label><input id="f_p" data-s="password" dir="ltr" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="new-password" value="${esc(s.password)}"></div></div>
+    ${CFG.QUICK_LOGIN ? '' : `<div class="two"><div><label for="f_u">שם משתמש לכניסה</label><input id="f_u" data-s="username" dir="auto" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc(s.username)}"></div>
+    <div><label for="f_p">${s.id ? 'סיסמה חדשה (ריק = בלי שינוי)' : 'סיסמה'}</label><input id="f_p" data-s="password" dir="ltr" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="new-password" value="${esc(s.password)}"></div></div>`}
     <label for="f_c">סגירת הזמנות, יום לפני הטיול</label><input id="f_c" type="time" data-s="cutoff" value="${esc(s.cutoff)}">
     <label>סוגי טיולים</label><div class="vbar" style="margin-top:0">${s.types.map((x, i) => `<span class="ttag">${esc(x)}<button class="x" type="button" data-act="rmType" data-i="${i}" aria-label="הסרה">✕</button></span>`).join('')}
       <input id="f_t" placeholder="סוג טיול" aria-label="סוג טיול חדש"><button class="ib" type="button" data-act="addType">+ סוג</button></div>
     ${s.id ? `<label class="switch"><input type="checkbox" data-s="active" ${s.active ? 'checked' : ''}> ספק פעיל <span class="mini">(ספק מושבת לא יכול להיכנס)</span></label>` : ''}
     <div class="err" id="s_e" role="alert"></div><button class="btn wide" type="button" data-act="saveSupplier" style="margin-top:8px">שמירה</button>
-    ${s.id ? '' : '<p class="mini">אחרי השמירה שולחים לספק את כתובת האתר, שם המשתמש והסיסמה.</p>'}`;
+    ${s.id || CFG.QUICK_LOGIN ? '' : '<p class="mini">אחרי השמירה שולחים לספק את כתובת האתר, שם המשתמש והסיסמה.</p>'}`;
+  } else if (s.kind === 'account' && CFG.QUICK_LOGIN) {
+    h = `<div class="row" style="justify-content:space-between"><b style="font-size:20px">${esc(S.me.name)}</b>${close}</div>
+    <p class="sub">כרגע הכניסה היא בלי סיסמה.</p><button class="btn wide" type="button" data-act="logout">החלפת משתמש</button>`;
   } else if (s.kind === 'account') {
     h = `<div class="row" style="justify-content:space-between"><b style="font-size:20px">חשבון · <bdi>${esc(S.me.username)}</bdi></b>${close}</div>
     <label for="a_o">סיסמה נוכחית</label><input id="a_o" type="password" dir="ltr" autocomplete="current-password">
@@ -275,6 +287,11 @@ async function load() {
 async function refresh(quiet) {
   try { await load(); render(); if (!quiet) toast('עודכן'); } catch (e) { if (S.me) toast(errMsg(e)); }
 }
+async function loadPubSups() {
+  if (!CFG.QUICK_LOGIN || S.me) return;
+  try { S.pubSups = await rpc('public_suppliers', {}); } catch (e) { S.pubSups = []; }
+  if (!S.me) render();
+}
 async function boot() {
   if (custCode) {
     render();
@@ -284,7 +301,7 @@ async function boot() {
   if (S.token) {
     try { S.me = await rpc('me', { p_token: S.token }); await load(); } catch (e) { S.me = null; }
   }
-  render();
+  render(); loadPubSups();
   setInterval(() => {
     const typing = document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
     if (S.me && !SHEET && !S.newTrip && !typing && document.visibilityState === 'visible') refresh(true);
@@ -339,8 +356,13 @@ document.addEventListener('click', async (e) => {
     else if (a === 'tab') { S.tab = d.tab; render(); }
     else if (a === 'day') { S.day = d.d; render(); }
     else if (a === 'settings') openSheet({ kind: 'account' });
+    else if (a === 'qlogin') {
+      const r = await rpc('quick_login', { p_supplier: d.sup || null });
+      S.token = r.token; store.set('tf_token', r.token); delete r.token; S.me = r; S.tab = 'kitchen';
+      await load(); render();
+    }
     else if (a === 'sclose') closeSheet();
-    else if (a === 'logout') { rpc('logout', { p_token: S.token }).catch(() => {}); store.set('tf_token', null); S.token = null; S.me = null; closeSheet(); render(); }
+    else if (a === 'logout') { rpc('logout', { p_token: S.token }).catch(() => {}); store.set('tf_token', null); S.token = null; S.me = null; closeSheet(); render(); loadPubSups(); }
     else if (a === 'changePass') {
       await rpc('change_password', { p_token: S.token, p_old: $('#a_o').value, p_new: $('#a_n').value });
       closeSheet(); toast('הסיסמה הוחלפה');
